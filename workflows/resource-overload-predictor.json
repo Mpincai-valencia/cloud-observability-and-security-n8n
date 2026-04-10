@@ -1,0 +1,97 @@
+{
+  "name": "RESOURCE OVERLOAD PREDICTOR",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "triggerAtHour": 1 }]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "position": [-300, 0],
+      "id": "schedule",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://pcd-community.pf9.io/keystone/v3/auth/tokens",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{ \"auth\": { \"identity\": { \"methods\": [\"password\"], \"password\": { \"user\": { \"name\": \"YOUR_EMAIL\", \"domain\": { \"name\": \"Default\" }, \"password\": \"YOUR_PASSWORD\" } } }, \"scope\": { \"project\": { \"name\": \"service\", \"domain\": { \"name\": \"Default\" } } } } }"
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [-100, 0],
+      "id": "auth",
+      "name": "Auth"
+    },
+    {
+      "parameters": {
+        "url": "=https://pcd-community.pf9.io/nova/v2.1/{{ $('Auth').item.json.body.token.project.id }}/limits",
+        "sendHeaders": true,
+        "jsonHeaders": "={ \"X-Auth-Token\": \"{{ $('Auth').item.json.headers['x-subject-token'] }}\" }"
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [100, 0],
+      "id": "limits",
+      "name": "Get Limits"
+    },
+    {
+      "parameters": {
+        "jsCode": "const limits = $input.first().json.limits.absolute;\n\nconst cpu = (limits.totalCoresUsed / limits.maxTotalCores) * 100;\nconst ram = (limits.totalRAMUsed / limits.maxTotalRAMSize) * 100;\nconst inst = (limits.totalInstancesUsed / limits.maxTotalInstances) * 100;\n\nlet alertas = [];\nif (cpu >= 80) alertas.push(`CPU (${cpu.toFixed(1)}%)`);\nif (ram >= 80) alertas.push(`RAM (${ram.toFixed(1)}%)`);\nif (inst >= 80) alertas.push(`Instancias (${inst.toFixed(1)}%)`);\n\nreturn [{\n  json: {\n    cpu,\n    ram,\n    inst,\n    nivel: cpu > 90 || ram > 90 ? \"CRITICO\" : alertas.length ? \"ALTO\" : \"NORMAL\",\n    alertas,\n    fecha: new Date().toISOString()\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "position": [300, 0],
+      "id": "analyze",
+      "name": "Analyze"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "conditions": [
+            {
+              "leftValue": "={{$json[\"alertas\"].length}}",
+              "operator": {
+                "type": "number",
+                "operation": "larger",
+                "value2": 0
+              }
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.if",
+      "position": [500, 0],
+      "id": "if",
+      "name": "Check"
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_CHAT_ID",
+        "text": "=🚨 ALERTA DE SOBRECARGA 🚨\\nNivel: {{$json.nivel}}\\nRecursos: {{$json.alertas.join(', ')}}\\nCPU: {{$json.cpu.toFixed(1)}}%\\nRAM: {{$json.ram.toFixed(1)}}%\\nInstancias: {{$json.inst.toFixed(1)}}%\\nFecha: {{$json.fecha}}"
+      },
+      "type": "n8n-nodes-base.telegram",
+      "position": [700, 0],
+      "id": "telegram",
+      "name": "Send Alert"
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [[{ "node": "Auth", "type": "main", "index": 0 }]]
+    },
+    "Auth": {
+      "main": [[{ "node": "Get Limits", "type": "main", "index": 0 }]]
+    },
+    "Get Limits": {
+      "main": [[{ "node": "Analyze", "type": "main", "index": 0 }]]
+    },
+    "Analyze": {
+      "main": [[{ "node": "Check", "type": "main", "index": 0 }]]
+    },
+    "Check": {
+      "main": [[{ "node": "Send Alert", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false
+}
