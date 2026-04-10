@@ -1,19 +1,27 @@
-# cloud-observability-and-security-n8n
-# 🚨 Automated Cloud Security Monitoring (n8n)
+# 🚨 Automated Cloud Monitoring & Security System
 
-This workflow detects insecure configurations in cloud servers and sends real-time alerts via Telegram.
+This project contains automated workflows built with n8n for monitoring cloud infrastructure, detecting vulnerabilities, and sending alerts.
 
-## 🔍 Features
-- Detects servers using only the default security group
-- Generates structured vulnerability reports
-- Sends alerts automatically via Telegram
+## 🔧 Features
+
+- 📊 VM Inventory Monitoring
+- 🔐 Security Group Misconfiguration Detection
+- ⚠️ Resource Overload Detection
+- 📩 Alerts via Telegram & Email
+- 📄 Reporting with Google Sheets
+
+## 🧩 Workflows
+
+- `inventory-vms.json` → Retrieves cloud server inventory
+- `unsafe-config-detector.json` → Detects insecure configurations
+- `resource-overload-predictor.json` → Monitors CPU/RAM usage
 
 ## ⚙️ Tech Stack
-- n8n (workflow automation)
-- Telegram Bot API
 
-## 📁 Workflow
-- cloud-security-alerts-n8n.json
+- n8n
+- Telegram Bot API
+- Google Sheets API
 
 ## 🚀 Use Case
-Cloud security monitoring and DevOps alerting system.
+
+Cloud observability, DevOps monitoring, and security automation.
